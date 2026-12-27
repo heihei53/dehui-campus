@@ -463,7 +463,7 @@
 </script><meta property="og:title" content="dehui-lowpoly-walkable" data-inspector-id="html:9ab62e7b:2"><meta property="og:image" content="https://lf3-static.bytednsdoc.com/obj/eden-cn/ylcylz_fsph_ryhs/ljhwZthlaukjlkulzlp/feisuda/avatar/4.svg" data-inspector-id="html:9ab62e7b:3"><link rel="icon" href="https://lf3-static.bytednsdoc.com/obj/eden-cn/ylcylz_fsph_ryhs/ljhwZthlaukjlkulzlp/feisuda/avatar/4.svg" data-inspector-id="html:9ab62e7b:4"><script type="application/json" id="__srcmap">{"gen":"80d6da1f","file":"index.html","entries":[]}</script>
 <meta charset="UTF-8" data-inspector-id="html:80d6da1f:2" data-inspector-id="html:9ab62e7b:5" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" data-inspector-id="html:80d6da1f:3" data-inspector-id="html:9ab62e7b:6" />
-<title>德惠市实验小学 · 低多边形可漫游校园</title>
+<title>德惠市实验小学</title>
 <style>
   :root{
     --ink:#2b2320; --cream:#fff6ec; --accent:#e07a4f; --green:#3f7a44;
@@ -686,7 +686,7 @@ body.walking #walkEntryField{display:none}
 <body data-inspector-id="html:80d6da1f:4" data-inspector-id="html:9ab62e7b:7">
 <div id="app" data-inspector-id="html:80d6da1f:5" data-inspector-id="html:9ab62e7b:8"></div>
 
-<div id="loading" data-inspector-id="html:80d6da1f:6" data-inspector-id="html:9ab62e7b:9"><div class="spin" data-inspector-id="html:80d6da1f:7" data-inspector-id="html:9ab62e7b:10"></div><div data-inspector-id="html:80d6da1f:8" data-inspector-id="html:9ab62e7b:11">正在搭建低多边形校园…</div></div>
+<div id="loading" data-inspector-id="html:80d6da1f:6" data-inspector-id="html:9ab62e7b:9"><div class="spin" data-inspector-id="html:80d6da1f:7" data-inspector-id="html:9ab62e7b:10"></div><div data-inspector-id="html:80d6da1f:8" data-inspector-id="html:9ab62e7b:11">正在进入校园…</div></div>
 
 <div id="info" class="panel" data-inspector-id="html:80d6da1f:9" data-inspector-id="html:9ab62e7b:12">
   <h1 data-inspector-id="html:80d6da1f:10" data-inspector-id="html:9ab62e7b:13">德惠市实验小学 · 3D 校园</h1>
@@ -8439,6 +8439,8 @@ window.__dhRunUIVersion="20261224a-back-judge";
     // ================= 东南西北罗盘 =================
     // 以操场(-8,-73)为中心校准：菜园(+x)=北，主楼(+z)=东，后二楼/体育馆(-z)=西，-x=南。
     (function compass() {
+      window.__dhCompass = { angle: 0 };
+      return; // z60g：按需求隐藏东南西北方位标，保留只读角度接口
       if (document.getElementById('dhCompass')) return;
       var NX = .9923, NZ = -.1240, EX = .1240, EZ = .9923;
       var css = '' +
@@ -8722,7 +8724,7 @@ window.__dhRunUIVersion="20261224a-back-judge";
 <script src="bball-entry.js?v=20261227z45-bball-loud-fan-white"></script>
 <script src="fan-dance-chart.js?v=20261220a"></script>
 <script src="fan-dance.js?v=20261227z52-fan-pure-blue"></script>
-<script src="campus-bgm.js?v=20261226z26-audio-lazy"></script>
+<script src="campus-bgm.js?v=20261227z60g-weather-bgm"></script>
 <script src="rain-water.js?v=20261224f-arm-skin-warm"></script>
 <script src="toilet.js?v=20261222b-exit-side-door"></script>
 <script src="mobile-touch.js?v=20261227z56-touch-snow-turn"></script>
