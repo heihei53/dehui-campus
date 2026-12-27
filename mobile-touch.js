@@ -576,7 +576,7 @@
   // 各入口（NPC/雪人/长椅/扇子舞/篮球/跑步…）靠近后会显示 *Tip 胶囊并监听 E。
   // 手机端把这类可见小胶囊标记为 .dh-tap-e，用户主动点它才派发 E，避免路过自动进游戏。
   var TAP_SEL = '[id$="Tip"],[id*="tip"],[class*="tip"],[class*="prompt"],[id*="Prompt"],[class*="interact"]';
-  var TAP_RE = /按\s*E|交互|交谈|对话|聊聊|坐下|休息|进入|参加|挑战|开始|玩|跳舞|扇子|篮球|快跑|跑步|雪人|铲雪|堆放|投篮|报名|采摘|交付|领取订单|劳动老师|收购/;
+  var TAP_RE = /按\s*E|交互|交谈|对话|聊聊|坐下|起身|休息|进入|参加|挑战|开始|玩|跳舞|扇子|篮球|快跑|跑步|雪人|铲雪|堆放|投篮|报名|采摘|交付|领取订单|劳动老师|收购/;
   var lastTapE = 0;
   function isTapPrompt(n) {
     if (!n || n === btnInteract) return false;

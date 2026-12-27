@@ -98,7 +98,7 @@
     // 入座瞬间朝向椅子正面；之后鼠标可自由环视
     C.camera.position.copy(_eye);
     C.camera.lookAt(_look.x, _eye.y, _look.z);
-    showTip('按 <b>E</b> 起身 · 移动鼠标可环视');
+    showTip(sitTipText());
   }
 
   function stand() {
@@ -117,8 +117,28 @@
     hideTip();
   }
 
-  function isWalkingLocked() {
-    return document.body.classList.contains('walking') && !!document.pointerLockElement;
+  function isTouchMode() {
+    return document.body.classList.contains('is-touch');
+  }
+
+  function walkInputActive() {
+    if (!document.body.classList.contains('walking')) return false;
+    if (document.pointerLockElement) return true;
+    // 手机端没有真实 Pointer Lock，mobile-touch.js 会维护伪锁定和触屏视角。
+    if (isTouchMode()) return true;
+    try {
+      var controls = window.__campus && window.__campus.controls;
+      return !!(controls && controls.isLocked);
+    } catch (e) {}
+    return false;
+  }
+
+  function sitTipText() {
+    return isTouchMode() ? '点按「起身」 · 滑动屏幕环视' : '按 <b>E</b> 起身 · 移动鼠标可环视';
+  }
+
+  function nearTipText() {
+    return isTouchMode() ? '点按「坐下休息」' : '按 <b>E</b> 坐下休息';
   }
 
   // E 键：靠近椅子 / 坐姿时拦截，避免触发其他交互
@@ -134,7 +154,7 @@
       stand();
       return;
     }
-    if (current && isWalkingLocked()) {
+    if (current && walkInputActive()) {
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;
@@ -157,18 +177,18 @@
       clearMoveKeys();
       activeSpot.eye.getWorldPosition(_eye);
       C.camera.position.copy(_eye);
-      showTip('按 <b>E</b> 起身 · 移动鼠标可环视');
+      showTip(sitTipText());
       return;
     }
 
-    if (!walking || !document.pointerLockElement || otherGameActive()) {
+    if (!walkInputActive() || otherGameActive()) {
       current = null;
       hideTip();
       return;
     }
 
     current = nearestSpot();
-    if (current) showTip('按 <b>E</b> 坐下休息');
+    if (current) showTip(nearTipText());
     else hideTip();
   }
 

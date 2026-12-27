@@ -7766,6 +7766,17 @@ window.__dhRunUIVersion="20261224a-back-judge";
       box(.1, .42, .1, matWoodDark, -1.4, .22, .14, g);
       box(.1, .42, .1, matWoodDark, 1.4, .22, .14, g);
       snowCap(3.44, .05, .46, 0, .52, 0, g);
+      // 亭内坐凳交互锚点：组原点已在台面上，坐姿眼高相对为 .94；两条凳面朝凉亭中心。
+      try {
+        var pavEye = new T.Group();
+        pavEye.position.set(0, .94, 0);
+        g.add(pavEye);
+        var pavFace = bz < 0 ? 1 : -1;
+        var pavLook = new T.Group();
+        pavLook.position.set(0, .94, pavFace * 1.35);
+        g.add(pavLook);
+        (window.__dhSitSpots = window.__dhSitSpots || []).push({ eye: pavEye, look: pavLook, r: 1.9 });
+      } catch (e) {}
     }
     pavBench(-1.7); pavBench(1.7);
 
@@ -8744,12 +8755,12 @@ window.__dhRunUIVersion="20261224a-back-judge";
 <script src="campus-bgm.js?v=20261227z60g-weather-bgm"></script>
 <script src="rain-water.js?v=20261224f-arm-skin-warm"></script>
 <script src="toilet.js?v=20261222b-exit-side-door"></script>
-<script src="mobile-touch.js?v=20261227z56-touch-snow-turn"></script>
+<script src="mobile-touch.js?v=20261227z60i-bench-touch"></script>
 <script src="run-touch.js?v=20261221a-run"></script>
 <script src="snow-touch.js?v=20261227z57-snow-cine-vertical"></script>
 <script src="footstep-jump-fix.js?v=20261220a"></script>
 <script src="minimap.js?v=20261220a"></script>
-<script src="bench-sit.js?v=20261220a"></script>
+<script src="bench-sit.js?v=20261227z60i-bench-touch"></script>
 <script src="farm-game.js?v=20261224a-plot-60s-cooldown"></script>
 <script src="material-skins.js?v=20261227z60b-bark-srgb-detect"></script>
 <script src="release-clean.js?v=20261227z60c-local-clean"></script>
