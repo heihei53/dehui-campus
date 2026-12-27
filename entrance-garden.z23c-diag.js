@@ -1,0 +1,812 @@
+/* ===== 正门—主楼中轴花园：按实景航拍重排草坪、绿篱、花坛和路侧花盆 =====
+ * 只做视觉层：隐藏旧的椭圆色环和低矮花坛，保留道路、路灯、雕塑、大树与碰撞。
+ * 坐标口径与校园主场景一致：中轴 x=0，主楼在 -z，校门在 +z。
+ */
+(function () {
+  'use strict';
+  if (window.__dhEntranceGardenLoaded) return;
+  var VERSION = '20261225c-billboard-wildflowers';
+  window.__dhEntranceGardenLoaded = VERSION;
+  window.__dhEntranceGardenErrors = [];
+
+  var root = null;
+  var GARDEN_Z_MIN = -14;
+  var GARDEN_Z_MAX = 58.2;
+  var GARDEN_X_MAX = 53.5;
+
+  function boot() {
+    var C = window.__campus;
+    if (!C || !C.scene || !C.camera) return false;
+    var scene = C.scene;
+
+    var T = {};
+    var shapeCtor = null;
+    scene.traverse(function (o) {
+      if (o.isGroup && !T.Group) T.Group = o.constructor;
+      if (!o.isMesh) return;
+      if (!T.Mesh) T.Mesh = o.constructor;
+      if (o.geometry) {
+        var gt = o.geometry.type;
+        if (gt && !T[gt]) T[gt] = o.geometry.constructor;
+        if (gt === 'ShapeGeometry' && !shapeCtor) {
+          var sh = o.geometry.parameters && o.geometry.parameters.shapes;
+          var first = Array.isArray(sh) ? sh[0] : sh;
+          if (first && first.constructor) shapeCtor = first.constructor;
+        }
+      }
+      var mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+      mats.forEach(function (m) {
+        if (m && m.type && !T[m.type]) T[m.type] = m.constructor;
+        if (m && m.map && !T.CanvasTexture) T.CanvasTexture = m.map.constructor;
+      });
+    });
+
+    if (!T.Group || !T.Mesh || !T.BoxGeometry || !T.CylinderGeometry || !T.ConeGeometry ||
+        !T.IcosahedronGeometry || !T.SphereGeometry || !T.MeshStandardMaterial) {
+      return false;
+    }
+
+    function mat(color, roughness) {
+      return new T.MeshStandardMaterial({ color: color, roughness: roughness == null ? .92 : roughness });
+    }
+
+    function makeGrassStickerTexture() {
+      if (!T.CanvasTexture) return null;
+      var canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#57a84b';
+      ctx.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 5200; i++) {
+        var x = Math.random() * 256, y = Math.random() * 256;
+        ctx.fillStyle = Math.random() > .5 ? 'rgba(190,235,126,.16)' : 'rgba(24,86,34,.18)';
+        ctx.fillRect(x, y, 1 + Math.random() * 1.4, 1 + Math.random() * 1.4);
+      }
+      ctx.lineWidth = 1;
+      for (var b = 0; b < 850; b++) {
+        var bx = Math.random() * 256, by = Math.random() * 256;
+        ctx.strokeStyle = Math.random() > .45 ? 'rgba(174,226,105,.28)' : 'rgba(28,101,42,.24)';
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + (Math.random() - .5) * 3, by - 2 - Math.random() * 4);
+        ctx.stroke();
+      }
+      var tex = new T.CanvasTexture(canvas);
+      tex.wrapS = tex.wrapT = 10497;
+      tex.repeat.set(2.1, 3.1);
+      if ('colorSpace' in tex) tex.colorSpace = 'srgb';
+      if (C.renderer && C.renderer.capabilities && C.renderer.capabilities.getMaxAnisotropy) {
+        tex.anisotropy = Math.min(4, C.renderer.capabilities.getMaxAnisotropy());
+      }
+      return tex;
+    }
+
+    var grassStickerTexture = makeGrassStickerTexture();
+
+    var M = {
+      lawn: mat('#58a94d', 1),
+      lawnSticker: grassStickerTexture
+        ? new T.MeshStandardMaterial({ map: grassStickerTexture, roughness: 1 })
+        : mat('#58a94d', 1),
+      lawnLight: mat('#69bb58', 1),
+      lawnDark: mat('#3f873d', 1),
+      curb: mat('#d9d3c6', .86),
+      soil: mat('#754b34', 1),
+      hedge: mat('#2f7138', .98),
+      hedgeLight: mat('#438a42', .98),
+      pot: mat('#8e3b32', .82),
+      red: mat('#d94b54', .72),
+      yellow: mat('#f4d35e', .72),
+      purple: mat('#a64cc2', .72),
+      pink: mat('#ef7aa8', .72),
+      white: mat('#f7f4e8', .72)
+    };
+
+    root = new T.Group();
+    root.name = 'dh-entrance-garden-20261224a';
+    scene.add(root);
+
+    var shrubGeo = new T.IcosahedronGeometry(.5, 1);
+    var flowerGeo = new T.SphereGeometry(.13, 8, 6);
+    var potGeo = new T.CylinderGeometry(.23, .17, .40, 10);
+    var coneGeo = new T.ConeGeometry(.34, .72, 9);
+
+    function add(geo, material, x, y, z, sx, sy, sz) {
+      var m = new T.Mesh(geo, material);
+      m.position.set(x || 0, y || 0, z || 0);
+      if (sx != null) m.scale.set(sx, sy == null ? sx : sy, sz == null ? sx : sz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.userData.__dhEntranceGardenNew = VERSION;
+      root.add(m);
+      return m;
+    }
+
+    function roundedShape(w, d, r) {
+      var s = new shapeCtor();
+      var x = -w / 2, y = -d / 2;
+      r = Math.min(r, w / 2, d / 2);
+      s.moveTo(x + r, y);
+      s.lineTo(x + w - r, y);
+      s.quadraticCurveTo(x + w, y, x + w, y + r);
+      s.lineTo(x + w, y + d - r);
+      s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
+      s.lineTo(x + r, y + d);
+      s.quadraticCurveTo(x, y + d, x, y + d - r);
+      s.lineTo(x, y + r);
+      s.quadraticCurveTo(x, y, x + r, y);
+      return s;
+    }
+
+    function flatShape(shape, material, x, z, y, sx, sz) {
+      var geo;
+      if (shapeCtor && T.ShapeGeometry) {
+        geo = new T.ShapeGeometry(shape, 28);
+      } else {
+        geo = new T.CircleGeometry(1, 48);
+      }
+      geo.rotateX(-Math.PI / 2);
+      var m = add(geo, material, x, y, z);
+      if (sx != null) m.scale.set(sx, 1, sz == null ? sx : sz);
+      m.castShadow = false;
+      return m;
+    }
+
+    function ellipse(x, z, rx, rz, material, y) {
+      var geo = new T.CircleGeometry(1, 48);
+      geo.rotateX(-Math.PI / 2);
+      var m = add(geo, material, x, y == null ? .13 : y, z, rx, 1, rz);
+      m.castShadow = false;
+      return m;
+    }
+
+    function roundedBed(x, z, w, d, r) {
+      if (shapeCtor && T.ShapeGeometry) {
+        flatShape(roundedShape(w + .55, d + .55, r + .25), M.curb, x, z, .085);
+        flatShape(roundedShape(w, d, r), M.lawn, x, z, .112);
+      } else {
+        ellipse(x, z, w / 2 + .28, d / 2 + .28, M.curb, .085);
+        ellipse(x, z, w / 2, d / 2, M.lawn, .112);
+      }
+    }
+
+    function blobShape(rx, rz, seed, amount) {
+      var s = new shapeCtor();
+      var n = 30;
+      var wobble = amount == null ? .085 : amount;
+      for (var i = 0; i < n; i++) {
+        var a = i / n * Math.PI * 2;
+        var r = 1 +
+          wobble * Math.sin(a * 3 + seed) +
+          wobble * .52 * Math.sin(a * 5 + seed * 1.91) +
+          wobble * .28 * Math.sin(a * 8 + seed * .73);
+        var x = Math.cos(a) * rx * r;
+        var y = Math.sin(a) * rz * r;
+        if (i === 0) s.moveTo(x, y);
+        else s.lineTo(x, y);
+      }
+      s.closePath();
+      return s;
+    }
+
+    function organicBed(x, z, rx, rz, seed) {
+      if (shapeCtor && T.ShapeGeometry) {
+        flatShape(blobShape(rx + .34, rz + .34, seed, .07), M.curb, x, z, .085);
+        flatShape(blobShape(rx, rz, seed, .07), M.lawn, x, z, .112);
+      } else {
+        ellipse(x, z, rx + .3, rz + .3, M.curb, .085);
+        ellipse(x, z, rx, rz, M.lawn, .112);
+      }
+    }
+
+    function organicPatch(x, z, rx, rz, seed, material, y) {
+      if (shapeCtor && T.ShapeGeometry) {
+        flatShape(blobShape(rx, rz, seed, .13), material, x, z, y == null ? .124 : y);
+      } else {
+        ellipse(x, z, rx, rz, material, y == null ? .124 : y);
+      }
+    }
+
+    function treePit(x, z, radius) {
+      ellipse(x, z, radius + .14, radius + .14, M.curb, .132);
+      ellipse(x, z, radius * .82, radius * .82, M.soil, .135);
+    }
+
+    function trimmedMound(x, z, scale, material) {
+      return shrub(x, z, scale, material || M.hedgeLight, .34 * scale);
+    }
+
+    function columnTopiary(x, z, scale) {
+      add(potGeo, M.soil, x, .16 * scale, z, .34 * scale, .42 * scale, .34 * scale);
+      add(coneGeo, M.hedge, x, .62 * scale, z, .82 * scale, 1.18 * scale, .82 * scale);
+      add(shrubGeo, M.hedgeLight, x, 1.02 * scale, z, .42 * scale, .55 * scale, .42 * scale);
+    }
+
+    function shrub(x, z, scale, material, y) {
+      var m = add(shrubGeo, material || M.hedge, x, y == null ? .43 * scale : y, z,
+        scale * 1.08, scale * .72, scale);
+      m.rotation.y = (x * 13.7 + z * 7.1) % Math.PI;
+      return m;
+    }
+
+    function hedgeLine(x1, z1, x2, z2, step, scale, material) {
+      var len = Math.hypot(x2 - x1, z2 - z1);
+      var n = Math.max(2, Math.round(len / (step || .95)));
+      for (var i = 0; i <= n; i++) {
+        var t = i / n;
+        var x = x1 + (x2 - x1) * t;
+        var z = z1 + (z2 - z1) * t;
+        shrub(x, z, (scale || .72) * (i % 3 === 0 ? 1.08 : .94), material || (i % 2 ? M.hedge : M.hedgeLight));
+      }
+    }
+
+    function hedgeEllipse(cx, cz, rx, rz, count, scale) {
+      for (var i = 0; i < count; i++) {
+        var a = i / count * Math.PI * 2;
+        var wobble = 1 + .035 * Math.sin(i * 2.17);
+        shrub(cx + Math.cos(a) * rx * wobble, cz + Math.sin(a) * rz * wobble,
+          (scale || .68) * (i % 4 === 0 ? 1.12 : .95), i % 2 ? M.hedge : M.hedgeLight);
+      }
+    }
+
+    function hedgeArc(cx, cz, rx, rz, a0, a1, count, scale) {
+      for (var i = 0; i <= count; i++) {
+        var t = i / count;
+        var a = a0 + (a1 - a0) * t;
+        shrub(cx + Math.cos(a) * rx, cz + Math.sin(a) * rz,
+          (scale || .62) * (i % 3 === 0 ? 1.1 : .94), i % 2 ? M.hedge : M.hedgeLight);
+      }
+    }
+
+    function shrubCluster(cx, cz, scale) {
+      shrub(cx, cz, scale || .9, M.hedgeLight);
+      shrub(cx + .65, cz + .25, (scale || .9) * .72, M.hedge);
+      shrub(cx - .55, cz + .35, (scale || .9) * .66, M.hedge);
+    }
+
+    function flowerDot(x, z, material, y, s) {
+      return add(flowerGeo, material, x, y == null ? .27 : y, z, s || 1, s || 1, s || 1);
+    }
+
+    // ===== 低模野花公告板：同花色合并为一份顶点缓冲，相机移动时只更新朝向 =====
+    var WILD_KINDS = ['daisy', 'warm', 'cool'];
+    var wildflowerQueues = [[], [], []];
+    var wildflowerBoards = [];
+    var wildflowerMeshes = [];
+    var wildflowerDummy = new T.Group();
+    var wildflowerLastKey = '';
+    var wildflowerRaf = 0;
+    var WildBufferGeometry = Object.getPrototypeOf(flowerGeo.constructor);
+    var WildPositionAttribute = flowerGeo.attributes.position.constructor;
+    var wildflowerSupported = !!(T.CanvasTexture && WildBufferGeometry && WildPositionAttribute);
+
+    function paintWildBloom(ctx, x, y, r, petal, center) {
+      ctx.fillStyle = petal;
+      for (var p = 0; p < 6; p++) {
+        var a = p / 6 * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(
+          x + Math.cos(a) * r * .50,
+          y + Math.sin(a) * r * .50,
+          r * .42, r * .30, a, 0, Math.PI * 2
+        );
+        ctx.fill();
+      }
+      ctx.fillStyle = center;
+      ctx.beginPath();
+      ctx.arc(x, y, r * .27, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function makeWildflowerCardTexture(kind) {
+      var cv = document.createElement('canvas');
+      cv.width = cv.height = 128;
+      var ctx = cv.getContext('2d');
+      var seed = kind === 'warm' ? 41 : kind === 'cool' ? 83 : 17;
+      var rnd = function () {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      var palettes = {
+        daisy: ['#fff8e8', '#f7edc9', '#ffffff'],
+        warm: ['#f4d66b', '#ef8fbd', '#df6870'],
+        cool: ['#b477d1', '#82a9e8', '#ef8fbd']
+      };
+      var colors = palettes[kind] || palettes.daisy;
+      ctx.lineCap = 'round';
+
+      for (var i = 0; i < 6; i++) {
+        var x0 = 64 + (rnd() - .5) * 34;
+        var x1 = x0 + (rnd() - .5) * 42;
+        var yTop = 25 + rnd() * 34;
+        ctx.strokeStyle = i % 2 ? '#367b3d' : '#4a9142';
+        ctx.lineWidth = 2.4 + rnd() * 1.3;
+        ctx.beginPath();
+        ctx.moveTo(x0, 124);
+        ctx.quadraticCurveTo((x0 + x1) / 2 + (rnd() - .5) * 12, 83, x1, yTop + 8);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(67,142,61,.94)';
+        for (var leaf = 0; leaf < 2; leaf++) {
+          var ly = 78 + rnd() * 34;
+          var lx = x0 + (x1 - x0) * Math.max(0, Math.min(1, (124 - ly) / 100));
+          ctx.beginPath();
+          ctx.ellipse(lx + (leaf ? 7 : -7), ly, 8, 3.4, leaf ? -.5 : .5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        paintWildBloom(ctx, x1, yTop, 4.6 + rnd() * 2.4, colors[i % colors.length], '#e7ba43');
+      }
+
+      var tex = new T.CanvasTexture(cv);
+      if ('colorSpace' in tex) tex.colorSpace = 'srgb';
+      if (C.renderer && C.renderer.capabilities && C.renderer.capabilities.getMaxAnisotropy) {
+        tex.anisotropy = Math.min(4, C.renderer.capabilities.getMaxAnisotropy());
+      }
+      return tex;
+    }
+
+    var wildflowerMaterials = WILD_KINDS.map(function (kind) {
+      return new T.MeshStandardMaterial({
+        map: makeWildflowerCardTexture(kind),
+        alphaTest: .24,
+        side: 2,
+        roughness: 1,
+        metalness: 0,
+        emissive: 0x203018,
+        emissiveIntensity: .10
+      });
+    });
+
+    function wildflowerKind(palette, seed, i) {
+      var has = function (name) { return palette.indexOf(name) >= 0; };
+      var r = pseudo(seed * 1.73 + i * 2.31 + 7);
+      if ((has('purple') || has('blue')) && r < .56) return 2;
+      if ((has('red') || has('yellow') || has('pink')) && r < .72) return 1;
+      return 0;
+    }
+
+    function queueWildflowerPatch(cx, cz, rx, rz, seed, count, palette) {
+      var n = Math.max(10, (count || 12) * 2);
+      for (var i = 0; i < n; i++) {
+        var a = pseudo(i * 5.17 + seed * 1.31) * Math.PI * 2;
+        var rr = Math.sqrt(pseudo(i * 2.93 + seed * .77));
+        var h = .34 + pseudo(i * 1.91 + seed) * .22;
+        wildflowerQueues[wildflowerKind(palette, seed, i)].push({
+          x: cx + Math.cos(a) * rx * rr * .84,
+          z: cz + Math.sin(a) * rz * rr * .84,
+          y: .135 + h / 2,
+          w: h * (.62 + pseudo(i * 3.7 + seed) * .18),
+          h: h
+        });
+      }
+    }
+
+    function writeWildflowerBoard(board) {
+      var cam = C.camera;
+      if (!cam) return;
+      var positions = board.geo.attributes.position;
+      var normals = board.geo.attributes.normal;
+      var e = wildflowerDummy.matrix.elements;
+
+      board.items.forEach(function (it, i) {
+        wildflowerDummy.position.set(it.x, it.y, it.z);
+        // 只绕 Y 轴转向相机，保持花茎竖直；不随俯视镜头躺平。
+        wildflowerDummy.lookAt(cam.position.x, it.y, cam.position.z);
+        wildflowerDummy.scale.set(it.w, it.h, 1);
+        wildflowerDummy.updateMatrix();
+
+        var rx = e[0] * .5, ry = e[1] * .5, rz = e[2] * .5;
+        var ux = e[4] * .5, uy = e[5] * .5, uz = e[6] * .5;
+        var cx = e[12], cy = e[13], cz = e[14];
+        var base = i * 12;
+        var verts = [
+          cx - rx - ux, cy - ry - uy, cz - rz - uz,
+          cx + rx - ux, cy + ry - uy, cz + rz - uz,
+          cx + rx + ux, cy + ry + uy, cz + rz + uz,
+          cx - rx + ux, cy - ry + uy, cz - rz + uz
+        ];
+        for (var j = 0; j < 12; j++) positions.array[base + j] = verts[j];
+
+        var nx = e[8], ny = e[9], nz = e[10];
+        for (var v = 0; v < 4; v++) {
+          var ni = (i * 4 + v) * 3;
+          normals.array[ni] = nx;
+          normals.array[ni + 1] = ny;
+          normals.array[ni + 2] = nz;
+        }
+      });
+      positions.needsUpdate = true;
+      normals.needsUpdate = true;
+    }
+
+    function buildWildflowerBoards() {
+      if (!wildflowerSupported) return;
+      wildflowerQueues.forEach(function (items, kindIndex) {
+        if (!items.length) return;
+        var vertexCount = items.length * 4;
+        var positions = new WildPositionAttribute(new Float32Array(vertexCount * 3), 3);
+        var normals = new WildPositionAttribute(new Float32Array(vertexCount * 3), 3);
+        var uvs = new WildPositionAttribute(new Float32Array(vertexCount * 2), 2);
+        var indices = new Uint16Array(items.length * 6);
+
+        items.forEach(function (it, i) {
+          var vi = i * 4;
+          uvs.setXY(vi, 0, 0);
+          uvs.setXY(vi + 1, 1, 0);
+          uvs.setXY(vi + 2, 1, 1);
+          uvs.setXY(vi + 3, 0, 1);
+          var ii = i * 6;
+          indices[ii] = vi;
+          indices[ii + 1] = vi + 1;
+          indices[ii + 2] = vi + 2;
+          indices[ii + 3] = vi;
+          indices[ii + 4] = vi + 2;
+          indices[ii + 5] = vi + 3;
+        });
+
+        var geo = new WildBufferGeometry();
+        geo.setAttribute('position', positions);
+        geo.setAttribute('normal', normals);
+        geo.setAttribute('uv', uvs);
+        geo.setIndex(indices);
+        var mesh = new T.Mesh(geo, wildflowerMaterials[kindIndex]);
+        mesh.frustumCulled = false;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        mesh.userData.__dhEntranceGardenNew = VERSION;
+        mesh.userData.__dhWildflower = VERSION;
+        mesh.raycast = function () {};
+        root.add(mesh);
+
+        var board = { items: items, geo: geo, mesh: mesh };
+        wildflowerBoards.push(board);
+        wildflowerMeshes.push(mesh);
+        writeWildflowerBoard(board);
+      });
+
+      var lastP = { x: 1e9, y: 1e9, z: 1e9 };
+      var lastQ = { x: 0, y: 0, z: 0, w: 1 };
+      function frame() {
+        wildflowerRaf = requestAnimationFrame(frame);
+        if (!wildflowerBoards.length || !C.camera) return;
+        var p = C.camera.position, q = C.camera.quaternion;
+        var moved = Math.abs(p.x - lastP.x) > .002 || Math.abs(p.y - lastP.y) > .002 ||
+          Math.abs(p.z - lastP.z) > .002;
+        var turned = Math.abs(q.x - lastQ.x) > .0008 || Math.abs(q.y - lastQ.y) > .0008 ||
+          Math.abs(q.z - lastQ.z) > .0008 || Math.abs(q.w - lastQ.w) > .0008;
+        if (!moved && !turned) return;
+        lastP.x = p.x; lastP.y = p.y; lastP.z = p.z;
+        lastQ.x = q.x; lastQ.y = q.y; lastQ.z = q.z; lastQ.w = q.w;
+        for (var i = 0; i < wildflowerBoards.length; i++) writeWildflowerBoard(wildflowerBoards[i]);
+      }
+      cancelAnimationFrame(wildflowerRaf);
+      frame();
+
+      function updateSnow() {
+        var snow = document.body.classList.contains('snow-active');
+        if (!snow && C.weather) snow = C.weather.snow > .05 || C.weather.cover > .35;
+        for (var i = 0; i < wildflowerMeshes.length; i++) wildflowerMeshes[i].visible = !snow;
+        wildflowerLastKey = '';
+      }
+      updateSnow();
+      setInterval(updateSnow, 900);
+    }
+
+    function flowerPatch(cx, cz, rx, rz, color, seed, count, baseMaterial, palette) {
+      if (baseMaterial === M.lawnSticker && wildflowerSupported) {
+        ellipse(cx, cz, rx, rz, baseMaterial, .128);
+        queueWildflowerPatch(cx, cz, rx, rz, seed, count,
+          palette || [color, 'white', 'yellow']);
+        return;
+      }
+      ellipse(cx, cz, rx, rz, baseMaterial || M.soil, .128);
+      var fm = M[color] || M.red;
+      var flowerMats = palette ? palette.map(function (c) { return M[c] || M.red; }) : null;
+      var flowerCount = (count || 18) * 2;
+      for (var i = 0; i < flowerCount; i++) {
+        var a = pseudo(i + seed) * Math.PI * 2;
+        var rr = Math.sqrt(pseudo(i * 3.1 + seed * 1.7));
+        var x = cx + Math.cos(a) * rx * rr * .86;
+        var z = cz + Math.sin(a) * rz * rr * .86;
+        var material = flowerMats
+          ? flowerMats[i % flowerMats.length]
+          : (i % 5 === 0 ? M.yellow : fm);
+        flowerDot(x, z, material, .25 + .05 * pseudo(i + 4), .9 + pseudo(i + 9) * .55);
+      }
+    }
+
+    function pseudo(v) {
+      var x = Math.sin(v * 127.1 + 311.7) * 43758.5453123;
+      return x - Math.floor(x);
+    }
+
+    function roadPot(s, z) {
+      var x = s * 8.55;
+      add(potGeo, M.pot, x, .20, z);
+      add(flowerGeo, M.purple, x, .49, z, 1.65, 1.15, 1.65);
+      add(flowerGeo, M.pink, x + .13, .55, z + .06, .9, .8, .9);
+      add(flowerGeo, M.red, x - .12, .53, z - .05, .82, .75, .82);
+    }
+
+    function whiteBush(x, z, scale) {
+      shrub(x, z, scale || 1.15, M.hedgeLight, .48);
+      for (var i = 0; i < 10; i++) {
+        var a = i / 10 * Math.PI * 2;
+        flowerDot(x + Math.cos(a) * .48 * scale, z + Math.sin(a) * .42 * scale, M.white,
+          .62 + (i % 3) * .08, 1.25);
+      }
+    }
+
+    var zRoadPots = [13.5, 19.5, 24.5];
+
+    [-1, 1].forEach(function (s) {
+      // 楼前松柏岛：宽椭圆绿地，保留原有大树。
+      roundedBed(s * 21.2, -3.4, 20.4, 12.8, 5.8);
+      ellipse(s * 21.2, -3.4, 7.6, 4.2, M.lawnDark, .126);
+      hedgeEllipse(s * 21.2, -3.4, 8.9, 4.9, 38, .62);
+      flowerPatch(s * 14.4, -5.9, 1.85, .82, 'mixed', 210 + s, 15, M.lawnSticker,
+        ['red', 'yellow', 'pink', 'white']);
+      flowerPatch(s * 27.3, -1.1, 1.65, .88, 'mixed', 230 + s, 14, M.lawnSticker,
+        ['purple', 'pink', 'yellow', 'white']);
+
+      // 楼前横向车道与前花园之间的过渡绿岛。
+      roundedBed(s * 21.6, 9.4, 17.4, 7.4, 3.5);
+      hedgeEllipse(s * 21.6, 9.4, 7.4, 2.7, 28, .58);
+
+      // 雕塑前区：参考秋季航拍中横向车行道旁的规则修剪花园，缩小为紧凑花境。
+      roundedBed(s * 21.0, 19.7, 18.4, 10.8, 4.2);
+      ellipse(s * 20.9, 18.2, 3.0, 2.25, M.curb, .126);
+      flowerPatch(s * 24.0, 18.8, 2.15, .95, s < 0 ? 'yellow' : 'pink', s * 20 + 3, 14);
+
+      [
+        [24.9, 21.0, 2.05], [18.1, 22.8, 1.22], [26.7, 17.1, 1.12],
+        [15.3, 17.0, .92], [22.4, 23.7, .82]
+      ].forEach(function (p, i) {
+        trimmedMound(s * p[0], p[1], p[2], i % 2 ? M.hedge : M.hedgeLight);
+      });
+      [
+        [14.2, 16.1, .82], [14.7, 23.0, .72], [27.5, 23.1, .78]
+      ].forEach(function (p) {
+        columnTopiary(s * p[0], p[1], p[2]);
+      });
+
+      // 校门内左右两块横向大长方形绿地：内缘让开车行道，外缘拉开到门区树阵/围墙方向。
+      roundedBed(s * 30.2, 42.5, 40.0, 31.0, 1.8);
+      flatShape(roundedShape(38.6, 29.6, 1.35), M.lawnLight, s * 30.2, 42.5, .121);
+
+      // 保留原有大树树池；不在空地上新增无树圆坑。
+      treePit(s * 16.1, 28.1, 1.08);
+      treePit(s * 27.1, 30.2, 1.18);
+      treePit(s * 23.1, 49.3, 2.12);
+      shrub(s * 23.1, 49.3, .82, M.hedgeLight, .52);
+
+      [
+        [14.3, 34.0, .92], [25.8, 35.8, 1.12], [18.6, 40.1, 1.18],
+        [27.0, 44.6, .96], [15.8, 47.2, 1.02], [24.9, 54.2, .86],
+        [20.2, 55.8, .72], [19.2, 48.8, .78], [26.2, 50.8, .9],
+        [16.8, 53.2, .82], [22.4, 37.2, .74],
+        [33.4, 32.8, 1.02], [41.5, 39.4, 1.08], [34.8, 44.8, 1.16],
+        [42.0, 47.6, .92], [33.8, 54.0, .98], [37.2, 55.6, .78],
+        [47.0, 33.8, 1.04], [48.4, 41.6, 1.12], [46.8, 50.6, .96],
+        [43.6, 55.0, .82]
+      ].forEach(function (p, i) {
+        if (i % 3 === 0) shrubCluster(s * p[0], p[1], p[2]);
+        else trimmedMound(s * p[0], p[1], p[2], i % 2 ? M.hedge : M.hedgeLight);
+      });
+      [
+        [31.6, 37.2, .82], [42.4, 33.0, .76], [36.2, 48.0, .88],
+        [42.2, 55.0, .72], [48.2, 37.4, .84], [48.6, 47.2, .78]
+      ].forEach(function (p) {
+        columnTopiary(s * p[0], p[1], p[2]);
+      });
+
+      flowerPatch(s * 17.5, 33.2, 1.75, .92, 'mixed', s * 40 + 8, 12, M.lawnSticker,
+        ['red', 'yellow', 'pink', 'white']);
+      flowerPatch(s * 25.2, 39.6, 2.15, 1.05, s < 0 ? 'yellow' : 'pink', s * 80 + 5, 13,
+        M.lawnSticker, ['red', 'yellow', 'pink', 'purple']);
+      flowerPatch(s * 35.4, 42.2, 2.25, 1.05, s < 0 ? 'yellow' : 'pink', s * 120 + 9, 13,
+        M.lawnSticker, ['red', 'yellow', 'pink', 'white']);
+      flowerPatch(s * 44.8, 45.2, 2.05, .98, 'mixed', s * 160 + 4, 12, M.lawnSticker,
+        ['red', 'yellow', 'pink', 'purple']);
+
+      // 路侧花钵只保留在雕塑前区，避免从校门到主楼排成过长的装饰线。
+      zRoadPots.forEach(function (z) { roadPot(s, z); });
+    });
+
+    // 中轴靠近楼前的两个小型端景花坛：草皮贴纸打底，再撒满混合花色。
+    [-1, 1].forEach(function (s) {
+      ellipse(s * 8.9, -8.8, 1.15, 2.0, M.curb, .10);
+      flowerPatch(s * 8.9, -8.8, .84, 1.58, 'mixed', 100 + s, 12, M.lawnSticker,
+        ['red', 'yellow', 'pink', 'purple', 'white']);
+    });
+
+    try {
+      buildWildflowerBoards();
+    } catch (e) {
+      window.__dhEntranceGardenErrors.push('wildflower: ' + String(e && e.stack || e));
+    }
+
+    // 两座原有雕塑对齐到花园小广场面层，避免视觉上悬在草皮/圈边之上。
+    function groundSculpture(cx, cz) {
+      var allowed = {
+        BoxGeometry: 1, CylinderGeometry: 1, TorusGeometry: 1,
+        ExtrudeGeometry: 1, DodecahedronGeometry: 1
+      };
+      var solids = [];
+      var minY = Infinity;
+      scene.updateMatrixWorld(true);
+      scene.traverse(function (o) {
+        if (!o.isMesh || !o.visible || !o.geometry || !allowed[o.geometry.type]) return;
+        if (o.userData && (o.userData.__dhEntranceGardenNew ||
+            o.userData.__dhOldEntranceGardenHidden ||
+            o.userData.__dhEntranceGardenProtected)) return;
+        var e = o.matrixWorld.elements;
+        var wx = e[12], wz = e[14];
+        if (Math.hypot(wx - cx, wz - cz) > 3.5) return;
+        o.geometry.computeBoundingBox();
+        var b = o.geometry.boundingBox;
+        if (!b) return;
+        var lo = Infinity;
+        [[b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z]].forEach(function (p) {
+          var wy = e[1] * p[0] + e[5] * p[1] + e[9] * p[2] + e[13];
+          lo = Math.min(lo, wy);
+        });
+        solids.push(o);
+        minY = Math.min(minY, lo);
+      });
+      if (!solids.length || !isFinite(minY)) return false;
+
+      var targetY = .128;
+      var delta = Math.abs(minY - targetY) > .03 ? targetY - minY : 0;
+      var roots = new Map();
+      solids.forEach(function (o) {
+        o.userData.__dhEntranceGardenProtected = VERSION;
+        var p = o;
+        while (p.parent && p.parent !== scene) {
+          var pp = p.parent;
+          if (pp.position &&
+              Math.abs(pp.position.x - cx) < .28 &&
+              Math.abs(pp.position.z - cz) < .28 &&
+              Math.abs(pp.position.y) < .08) {
+            p = pp;
+            break;
+          }
+          p = pp;
+        }
+        p.userData.__dhEntranceGardenProtected = VERSION;
+        roots.set(p.uuid, p);
+      });
+      if (delta) {
+        roots.forEach(function (r) {
+          r.position.y += delta;
+          r.updateMatrixWorld(true);
+        });
+      }
+
+      return true;
+    }
+
+    var sculptureTries = 0;
+    var sculptureTimer = setInterval(function () {
+      try {
+        var leftOk = groundSculpture(-20.9, 18.2);
+        var rightOk = groundSculpture(20.9, 18.2);
+        if (leftOk && rightOk) clearInterval(sculptureTimer);
+      } catch (e) {
+        clearInterval(sculptureTimer);
+        window.__dhEntranceGardenErrors.push('sculpture: ' + String(e && e.stack || e));
+      }
+      if (++sculptureTries > 100) clearInterval(sculptureTimer);
+    }, 120);
+
+    window.__dhEntranceGarden = { version: VERSION, root: root, groundSculpture: groundSculpture };
+    return true;
+  }
+
+  function hideOldGardenOnce() {
+    var C = window.__campus;
+    if (!C || !C.scene) return;
+    var scene = C.scene;
+    scene.updateMatrixWorld(true);
+
+    function bounds(o) {
+      if (!o.isMesh || !o.geometry) return null;
+      try { o.geometry.computeBoundingBox(); } catch (e) { return null; }
+      var b = o.geometry.boundingBox;
+      if (!b) return null;
+      var e = o.matrixWorld.elements;
+      var mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+      var xs = [b.min.x, b.max.x], ys = [b.min.y, b.max.y], zs = [b.min.z, b.max.z];
+      for (var xi = 0; xi < 2; xi++) {
+        for (var yi = 0; yi < 2; yi++) {
+          for (var zi = 0; zi < 2; zi++) {
+            var x = xs[xi], y = ys[yi], z = zs[zi];
+            var wx = e[0] * x + e[4] * y + e[8] * z + e[12];
+            var wy = e[1] * x + e[5] * y + e[9] * z + e[13];
+            var wz = e[2] * x + e[6] * y + e[10] * z + e[14];
+            if (wx < mn[0]) mn[0] = wx; if (wx > mx[0]) mx[0] = wx;
+            if (wy < mn[1]) mn[1] = wy; if (wy > mx[1]) mx[1] = wy;
+            if (wz < mn[2]) mn[2] = wz; if (wz > mx[2]) mx[2] = wz;
+          }
+        }
+      }
+      return {
+        mn: mn, mx: mx,
+        cx: (mn[0] + mx[0]) / 2, cy: (mn[1] + mx[1]) / 2, cz: (mn[2] + mx[2]) / 2,
+        sx: mx[0] - mn[0], sy: mx[1] - mn[1], sz: mx[2] - mn[2]
+      };
+    }
+
+    var plantGeos = {
+      IcosahedronGeometry: 1, SphereGeometry: 1, ConeGeometry: 1,
+      CylinderGeometry: 1, DodecahedronGeometry: 1
+    };
+
+    // 雪人团长是天气系统按积雪显隐的 Group（主楼前右侧，交互坐标 12.8,10）。
+    // 雪天未激活时它整体不可见，但子 Mesh 自身仍可能 visible=true，不能按低矮球体误删。
+    function isProtectedSnowman(o, r) {
+      var p = o;
+      for (var i = 0; i < 6 && p; i++) {
+        if (p.position &&
+            Math.abs(p.position.x - 12.8) < .35 &&
+            Math.abs(p.position.z - 10.0) < .35) {
+          return true;
+        }
+        p = p.parent;
+      }
+      return r.cx > 11.3 && r.cx < 14.3 && r.cz > 8.6 && r.cz < 11.4 && r.cy < 3.3;
+    }
+
+    scene.traverse(function (o) {
+      if (!o.isMesh || !o.visible) return;
+      if (o.userData && (o.userData.__dhEntranceGardenNew ||
+          o.userData.__dhSchoolGateNew || o.userData.__dhOldGateHiddenBySchoolGate)) return;
+      var r = bounds(o);
+      if (!r) return;
+      if (r.cz < GARDEN_Z_MIN || r.cz > GARDEN_Z_MAX) return;
+      if (Math.abs(r.cx) < 9.0 || Math.abs(r.cx) > GARDEN_X_MAX) return;
+      if (isProtectedSnowman(o, r)) return;
+
+      var area = r.sx * r.sz;
+      var gtype = o.geometry.type;
+      var flatGarden = r.cy < .48 && r.sy < .55 && area < 950 &&
+        (['CircleGeometry', 'RingGeometry', 'ShapeGeometry', 'PlaneGeometry'].indexOf(gtype) >= 0 ||
+         (gtype === 'BoxGeometry' && r.sy < .32 && area > 4));
+      var oldFlowerBlob = r.cy < .75 && r.sy < 1.45 && r.sx > 3.2;
+      var lowPlant = r.cy < 1.55 && r.sy < 1.65 && plantGeos[gtype] &&
+        !(gtype === 'CylinderGeometry' && r.sy > 1.0);
+
+      if (flatGarden || oldFlowerBlob || lowPlant) {
+        o.visible = false;
+        o.userData.__dhOldEntranceGardenHidden = VERSION;
+      }
+    });
+  }
+
+  var hideTries = 0;
+  var hideTimer = setInterval(function () {
+    var C = window.__campus;
+    if (C && C.scene) {
+      try { hideOldGardenOnce(); } catch (e) {
+        window.__dhEntranceGardenErrors.push('hide: ' + String(e && e.stack || e));
+      }
+      clearInterval(hideTimer);
+    } else if (++hideTries > 100) {
+      clearInterval(hideTimer);
+    }
+  }, 60);
+
+  var tries = 0;
+  var bootErrorLogged = false;
+  var timer = setInterval(function () {
+    var ok = false;
+    try { ok = boot(); } catch (e) {
+      if (!bootErrorLogged) {
+        bootErrorLogged = true;
+        window.__dhEntranceGardenErrors.push(String(e && e.stack || e));
+        console.error('[entrance-garden] boot error', e);
+      }
+    }
+    if (ok || ++tries > 120) clearInterval(timer);
+  }, 80);
+})();

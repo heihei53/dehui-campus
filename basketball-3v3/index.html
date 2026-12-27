@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>校园篮球赛 3v3</title>
+  <script>
+  /* 线上托管会给子页面注入指向应用根的 <base>，导致 js/css/音频解析到上一级。
+     在所有相对资源加载前，把 base 修正回本 basketball-3v3 目录；本地服务同样适用。 */
+  (function () {
+    try {
+      var p = location.pathname, marker = '/basketball-3v3', dir = null;
+      var i = p.indexOf(marker + '/');
+      if (i >= 0) dir = p.slice(0, i + marker.length + 1);
+      else if (new RegExp(marker + '$').test(p)) dir = p + '/';
+      if (!dir) return;
+      var b = document.querySelector('base');
+      if (!b) {
+        b = document.createElement('base');
+        document.head.insertBefore(b, document.head.firstChild);
+      }
+      b.setAttribute('href', dir);
+    } catch (e) {}
+  })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=20261227z45-bball-loud-fan-white" />
+</head>
+<body>
+  <div id="cabinet">
+    <div id="screen-wrap">
+      <canvas id="game" width="320" height="180" aria-label="校园篮球赛 3v3 游戏画面"></canvas>
+    </div>
+
+    <div id="panel">
+      <div class="prow">
+        <span class="chip you">你</span>
+        <span class="chip cpu">CPU</span>
+        <span class="goal">时间结束得分高者获胜 · 三分线外算 3 分</span>
+      </div>
+      <div class="prow keys">
+        <span><b>↑ ↓ ← →</b> 跑动</span>
+        <span><b>J</b> 投篮 / 抢断</span>
+        <span><b>空格 / L</b> 跳投 · 篮下扣篮</span>
+        <span><b>K</b> 传球 / 换人</span>
+        <span><b>M</b> 静音</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="inbound-banner" class="inbound-banner hidden">
+    <b id="inbound-title">底线发球</b>
+    <span>发球入场</span>
+  </div>
+
+  <div id="start-screen" class="overlay">
+    <div class="card">
+      <div class="badge">CAMPUS LEAGUE</div>
+      <h1>校园篮球赛</h1>
+      <p class="sub">校园 3v3 班级对抗 · 你和两个队友 VS 三个对手</p>
+      <ul class="rules">
+        <li><span>1</span>方向键 / WASD 控制蓝衣球员上下左右跑动</li>
+        <li><span>2</span>持球按 <b>J</b> 投篮、<b>K</b> 传球；按 <b>空格 / L</b> 起跳跳投，冲到篮下再按可触发扣篮</li>
+        <li><span>3</span>防守时贴近持球对手，脚下黄圈亮起按 <b>J</b> 抢断，按 <b>K</b> 换人</li>
+        <li><span>4</span>打满全场，时间结束时得分更高的一方获胜；三分线外投进算 3 分</li>
+      </ul>
+      <button id="start-btn" class="btn">开始比赛</button>
+      <p class="foot">键盘操作 · 方向键也可用</p>
+    </div>
+  </div>
+
+  <div id="over-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge" id="over-badge">GAME SET</div>
+      <h2 id="over-title">比赛结束</h2>
+      <p class="sub" id="over-sub">好球</p>
+      <div class="rows">
+        <div class="row"><span>你（蓝队）</span><b id="over-a">0</b></div>
+        <div class="row"><span>CPU（红队）</span><b id="over-b">0</b></div>
+      </div>
+      <button id="restart-btn" class="btn">再来一局</button>
+      <p class="foot">按 R 也可以直接重开</p>
+    </div>
+  </div>
+
+  <script src="js/pixel.js?v=20261227z45-bball-loud-fan-white"></script>
+  <script src="js/sprites.js?v=20261227z45-bball-loud-fan-white"></script>
+  <script src="js/audio.js?v=20261227z45-bball-loud-fan-white"></script>
+  <script src="js/court.js?v=20261227z45-bball-loud-fan-white"></script>
+  <script src="js/players.js?v=20261227z45-bball-loud-fan-white"></script>
+  <script src="js/game.js?v=20261227z45-bball-loud-fan-white"></script>
+  <script src="js/touch.js?v=20261227z45-bball-loud-fan-white"></script>
+</body>
+</html>
